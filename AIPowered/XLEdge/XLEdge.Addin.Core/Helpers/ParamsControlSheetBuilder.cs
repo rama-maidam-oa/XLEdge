@@ -122,7 +122,10 @@ namespace XLEdge.Helpers
                 // box is cancelled). Undo then undid the user's earlier, unrelated edits, one per event, each with
                 // a message. Compare with the values remembered when the sheet was built and restore only those.
                 string[] remembered = ReadRememberedResponsibilityValues(sheet);
-                if (remembered != null && ReadResponsibilityValues(sheet, row).SequenceEqual(remembered)) return;
+                string[] current = ReadResponsibilityValues(sheet, row);
+                if (remembered != null && current.SequenceEqual(remembered)) return;
+                // OISR-22129 (08-Dec): Value2 is unused for Responsibility; a change to it alone is undone without the popup.
+                bool value2Only = remembered != null && current[0] == remembered[0] && current[1] == remembered[1];
 
                 _reverting = true;
                 bool undone = false;
@@ -151,6 +154,7 @@ namespace XLEdge.Helpers
                     app.EnableEvents = events;
                 }
 
+                if (value2Only && undone) return;
                 MessageFunctions.XLEdgeMessage(
                     undone
                         ? "Responsibility edits are strictly prohibited." + Environment.NewLine + "The change has been undone."
@@ -1108,7 +1112,8 @@ namespace XLEdge.Helpers
                                         targetCell.Validation.InputMessage =
                                             "Responsibility edits are strictly prohibited. This cell cannot be edited.";
                                         targetCell.Validation.IgnoreBlank = true;
-                                        targetCell.Validation.ShowInput = true;
+                                        // OISR-22129 (08-Dec): Responsibility is single-valued, so Value2 (K) gets no hover note; typing still shows the stop box.
+                                        targetCell.Validation.ShowInput = col != 11;
                                         targetCell.Validation.ShowError = true;
 
                                         // Lock the cell as an extra safeguard

@@ -435,6 +435,16 @@ reason, and record it in the fix's entry ("Same-issue sweep:"). A fix without a 
   2. `XLEdge.Shared\Logger.LogInfo` / `LogWarn` now return early when Debug mode is off, like `LogDebug` (one place for
      shell and core, the core logs through a proxy of it). ERROR lines, exception blocks and the start/end markers are
      always written. `LoggerTests.Debug_DroppedWhenDebugOff` now also checks INFO/WARN are dropped. Not ported to GLSense.
+- **OISR-22129** (QA 08-Dec, build of 27-Nov: "the info message is visible for Value2"; log: one real revert of K7, so the
+  protection worked): developer's call (09-Dec): Responsibility is single-valued, so Value2 needs no hover note and editing
+  it should show only Excel's validation box. `SetupOracleRespIdValidation` sets `ShowInput = false` for column K (the
+  `=FALSE` stop rule and its error box stay; I and J keep their input message). `RevertResponsibilityEdit` still undoes a
+  paste/fill/Delete into K, but when only K differs from the remembered `XLEdge_RespLock_*` values it skips the XLEdge
+  popup (WARN log line kept); the "could not be undone" popup still shows. Changes reaching I or J show one popup as
+  before. A sheet built by an older version (no Names) keeps the popup for K, and its K tooltip until the Control Sheet is
+  recreated.
+  - Same-issue sweep (pattern: Responsibility row I:K protection): only `ParamsControlSheetBuilder` in the 11.1.3 tree;
+    the frozen 11.1.2 `XLEdge\` tree was left as is; VB xledge has no such protection; GLSense has no ORACLE_RESP_ID lock.
 
 ## Pending stages
 
