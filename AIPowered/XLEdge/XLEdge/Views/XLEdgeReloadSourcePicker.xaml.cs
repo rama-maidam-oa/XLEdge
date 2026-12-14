@@ -101,7 +101,7 @@ namespace XLEdge.Views
         protected override void OnClosed(EventArgs e)
         {
             _isClosed = true;
-            // A check or download still running stops (its rows after the current one are not fetched).
+            // A check or download still running stops (its rows after the current one are not downloaded).
             CancelOnlineWork();
             base.OnClosed(e);
         }
@@ -422,13 +422,13 @@ namespace XLEdge.Views
             if (BtnReload == null) return;
             if (!Dispatcher.CheckAccess()) { Dispatcher.Invoke(new Action(UpdateReloadEnabled)); return; }
             BtnReload.IsEnabled = !_busy && (IsOnlineSelected ? OnlineRows.Any(r => r.IsChecked) : _candidate != null);
-            // Same labels as GLSense's picker (its separate Fetch/Reload buttons).
+            // Same labels as GLSense's picker (its separate Download & Reload / Reload buttons, OISR-23112).
             int count = OnlineRows.Count(r => r.IsChecked);
             BtnReload.Content = !IsOnlineSelected ? "Reload"
-                : count > 0 ? $"Fetch Selected & Reload ({count})" : "Fetch Selected & Reload";
+                : count > 0 ? $"Download & Reload ({count})" : "Download & Reload";
             BtnReload.ToolTip = !IsOnlineSelected
                 ? "Stage the validated version and reload XLEdge without restarting Excel."
-                : "Download every checked version, catalog it, then reload XLEdge onto the newest available version without restarting Excel.";
+                : "Downloads the ticked versions from the server to this computer, then reloads XLEdge with the newest version on this computer. Excel doesn't need to restart.";
         }
 
         // ------------------------------------------------------------------

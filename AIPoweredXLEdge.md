@@ -476,6 +476,15 @@ reason, and record it in the fix's entry ("Same-issue sweep:"). A fix without a 
     Offline (all covered). Version History lists only releases already on this machine (left as is, as GLSense).
     Shells installed before this MSI don't read `requiresInstaller`: until everyone has it, a zip that needs the new shell
     must not be `release: true`.
+- **OISR-23112** (port of GLSense 11.1.3 `3877e11`):
+  - Version History Remove confirmation: OK/Cancel (default Cancel). Windows disables the title-bar X on a Yes/No box, so
+    it couldn't be closed.
+  - The Remove tooltip now says the version is removed from this computer only, stays on the server and can be downloaded
+    again from Reload Add-in > Online.
+  - The Reload window's Online button reads "Download & Reload (n)", with a matching tooltip (was "Fetch Selected & Reload").
+  - Same-issue sweep (pattern: Yes/No message box): `WpfHostUi.ConfirmCloseOpenWindows` ("windows still open, reload
+    anyway?") is now OK/Cancel too. Core prompts use `XLEdgeMessageWindow`, whose own drawn X works for every button set -
+    not affected. No other host Yes/No box.
 
 ## Pending stages
 

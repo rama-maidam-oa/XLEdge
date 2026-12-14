@@ -197,8 +197,9 @@ namespace XLEdge.Views
                 "Its files and its entry in this list are deleted from this computer only. " +
                 "Nothing is removed from the server: if the server still offers this version, " +
                 "Reload Add-in > Online > Check for Updates lists it again and it can be downloaded again.",
-                "Remove Version", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (confirmation != MessageBoxResult.Yes) return;
+                // OK/Cancel, not Yes/No: Windows disables the title-bar X on a Yes/No box (OISR-23112).
+                "Remove Version", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel);
+            if (confirmation != MessageBoxResult.OK) return;
 
             ReleaseDeleteResult result;
             Exception error;

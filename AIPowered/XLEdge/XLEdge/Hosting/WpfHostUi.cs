@@ -40,8 +40,9 @@ namespace XLEdge.Hosting
                 string text = "The following XLEdge window(s) are still open:\n\n" +
                               string.Join(Environment.NewLine, titles ?? new string[0]) +
                               "\n\nReloading now will close them and stop anything they are doing. Close them first for a clean reload.\n\nReload anyway?";
-                return WinForms.MessageBox.Show(Owner(), text, ReloadTitle, WinForms.MessageBoxButtons.YesNo,
-                           WinForms.MessageBoxIcon.Warning, WinForms.MessageBoxDefaultButton.Button2) == WinForms.DialogResult.Yes;
+                // OK/Cancel, not Yes/No: Windows disables the title-bar X on a Yes/No box (OISR-23112).
+                return WinForms.MessageBox.Show(Owner(), text, ReloadTitle, WinForms.MessageBoxButtons.OKCancel,
+                           WinForms.MessageBoxIcon.Warning, WinForms.MessageBoxDefaultButton.Button2) == WinForms.DialogResult.OK;
             }
             catch
             {
