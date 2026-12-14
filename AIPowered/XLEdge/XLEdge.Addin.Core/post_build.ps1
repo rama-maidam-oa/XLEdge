@@ -31,6 +31,13 @@ try {
     $contractVersion = if ($match) { [int]$match.Matches[0].Groups[1].Value } else { 0 }
     if ($contractVersion -lt 1) { throw "Could not read XLEdge.Contracts.ContractInfo.Version from $contractInfo" }
 
+    # OISR-23149: the MSI this core belongs to, read as text from XLEdgeSharedVersion.cs (same reason as above). A shell whose
+    # own InstallerRelease is earlier tells the user to install the new MSI instead of reloading. Missing = no requirement.
+    $sharedVersion = Join-Path (Split-Path -Parent $projectDir) 'XLEdgeSharedVersion.cs'
+    $installerMatch = Select-String -LiteralPath $sharedVersion -Pattern 'AssemblyMetadata\("InstallerRelease",\s*"(\d{4}-\d{2}-\d{2})"\)' | Select-Object -First 1
+    $installerRelease = if ($installerMatch) { $installerMatch.Matches[0].Groups[1].Value } else { $null }
+    if (-not $installerRelease) { Write-Warning "InstallerRelease not found in $sharedVersion - manifest gets no requiresInstaller." }
+
     $releaseDate = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture)
     # Same rule as ReleaseHistoryStore.BuildFolderName: characters invalid in file names become '-'.
     $invalid = [IO.Path]::GetInvalidFileNameChars()
@@ -87,6 +94,7 @@ try {
         "    ""version"": $(& $quote $version),",
         "    ""releaseDate"": $(& $quote $releaseDate),",
         '    "release": true,',
+        $(if ($installerRelease) { "    ""requiresInstaller"": $(& $quote $installerRelease)," }),
         "    ""folderName"": $(& $quote $folderName),",
         "    ""fileName"": $(& $quote $fileName),",
         "    ""checksum"": $(& $quote $checksum),",
@@ -95,7 +103,8 @@ try {
         "    ""contractVersion"": $contractVersion",
         '  }',
         ']'
-    ) -join "`r`n"
+    ) | Where-Object { $null -ne $_ }
+    $json = $json -join "`r`n"
     [IO.File]::WriteAllText((Join-Path $outDir 'manifest.json'), $json, (New-Object Text.UTF8Encoding $false))
 
     # Release: the MSI's first core - a byte copy of the published zip under a fixed name, so the setup project never changes

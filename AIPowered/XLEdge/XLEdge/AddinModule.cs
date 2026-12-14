@@ -256,6 +256,7 @@ namespace XLEdge
             {
                 var login = new XLEdge.Contracts.LoginInfo { LoginUrl = loginUrl, LoginToken = loginToken, IsLoggedIn = true };
                 IReadOnlyList<XLEdge.Contracts.VersionInfo> releases;
+                IReadOnlyDictionary<string, DateTime> required;
                 using (var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds)))
                 using (var client = new Online.OnlineReleaseClient(login, _context.Logger))
                 {
@@ -265,14 +266,26 @@ namespace XLEdge
                         _context.Logger.LogInfo("Post-login update check: the server offers no XLEdge updates.");
                         return null;
                     }
+                    required = client.RequiredInstallers;
                 }
                 ReleaseHistoryStore.TryReadAll(_context.Paths.ReleaseHistoryFile, out List<ReleaseEntry> local);
                 DateTime loaded = Online.OnlineReleaseClassifier.ReleaseDateOrMin(_context.ReleaseDate);
-                Online.OnlineReleaseRow newest = Online.OnlineReleaseClassifier.Classify(releases, local, _context.Version, _context.ReleaseDate)
-                    .Where(r => !r.IsCurrentlyLoaded && !r.NeedsNewerInstall && !string.IsNullOrEmpty(r.FolderName)
-                                && Online.OnlineReleaseClassifier.ReleaseDateOrMin(r.ReleaseDate) > loaded)
-                    .OrderByDescending(r => Online.OnlineReleaseClassifier.ReleaseDateOrMin(r.ReleaseDate))
-                    .FirstOrDefault();
+                Online.UpdateCheckResult result = Online.OnlineReleaseClassifier.Decide(
+                    Online.OnlineReleaseClassifier.Classify(releases, local, _context.Version, _context.ReleaseDate, required, Online.InstallerRequirement.Installed()),
+                    loaded);
+                if (result.NeedsInstaller)
+                {
+                    // OISR-23149: shown here, not by the core, so the contract stays at 6. The caller (the core's check, or
+                    // GLSense's via CheckAddinUpdate) waits off Excel's thread, so the box is shown before its prompt/broadcast.
+                    string released = result.RequiredInstaller.HasValue ? $" (released {Online.InstallerRequirement.Display(result.RequiredInstaller.Value)})" : "";
+                    _context.Logger.LogInfo($"Post-login update check: a newer release needs a new XLEdge installer{released}.");
+                    _excelDispatcher.Invoke(() => _hostUi.ShowInfo(
+                        $"A new XLEdge installer is available{released}.{Environment.NewLine}" +
+                        "This update can't be applied with Reload. Close Excel, download the XLEdge installer from the environment and install it.",
+                        "XLEdge Update"));
+                    return null;
+                }
+                Online.OnlineReleaseRow newest = result.Reload;
                 if (newest == null)
                 {
                     _context.Logger.LogInfo($"Post-login update check: no release newer than {VersionText.Display(_context.Version)} ({_context.ReleaseDate}).");

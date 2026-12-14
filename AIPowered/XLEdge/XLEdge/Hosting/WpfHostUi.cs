@@ -82,6 +82,18 @@ namespace XLEdge.Hosting
             }
         }
 
+        public void ShowInfo(string message, string title)
+        {
+            try
+            {
+                WinForms.MessageBox.Show(Owner(), message, title, WinForms.MessageBoxButtons.OK, WinForms.MessageBoxIcon.Information);
+            }
+            catch
+            {
+                // Informational only.
+            }
+        }
+
         public bool WaitWhile(Func<bool> condition, TimeSpan timeout)
         {
             DateTime until = DateTime.UtcNow + timeout;

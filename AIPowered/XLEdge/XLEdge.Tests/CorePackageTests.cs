@@ -138,6 +138,7 @@ namespace XLEdge.Tests
             File.Copy(SignScript, Path.Combine(build, "sign.ps1"));
             Directory.CreateDirectory(t.Combine("XLEdge.Contracts"));
             File.Copy(Path.Combine(TwinRoot, @"XLEdge.Contracts\ContractInfo.cs"), t.Combine(@"XLEdge.Contracts\ContractInfo.cs"));
+            File.Copy(Path.Combine(TwinRoot, "XLEdgeSharedVersion.cs"), t.Combine("XLEdgeSharedVersion.cs"));
             if (notes != null) File.WriteAllText(Path.Combine(project, "ReleaseNotes.txt"), notes);
             string coreBin = Path.Combine(TwinRoot, @"XLEdge.Addin.Core\bin\Debug");
             foreach (string dll in new[] { "XLEdge.Addin.Core.dll", "XLEdge.Contracts.dll" }) File.Copy(Path.Combine(coreBin, dll), Path.Combine(bin, dll));
@@ -171,6 +172,20 @@ namespace XLEdge.Tests
                 StringAssert.Contains(File.ReadAllText(Path.Combine(setup, @"Release\Manifest\manifest.json")), Sha256(payload),
                     "the seeded manifest's checksum matches the payload (else the first core never installs)");
                 Assert.AreEqual(1, Directory.GetFiles(Path.Combine(setup, @"Release\InstallerPayload")).Length, "only the payload");
+            }
+        }
+
+        [TestMethod]
+        public void Manifest_RecordsTheInstallerRelease_AsRequiresInstaller()
+        {
+            // OISR-23149: the shell compares this with its own InstallerRelease (XLEdgeSharedVersion.cs).
+            using (var t = new TempFolder())
+            {
+                var (exit, output, setup) = RunCorePostBuild(t, "Debug", null);
+                Assert.AreEqual(0, exit, output);
+                string manifest = File.ReadAllText(Path.Combine(setup, @"Debug\Manifest\manifest.json"));
+                Assert.AreEqual(XLEdge.Online.InstallerRequirement.Installed(), XLEdge.Online.InstallerRequirement.ReadManifest(manifest));
+                Assert.IsNotNull(new VersionParser().ParseVersionJson(manifest).AllVersions.SingleOrDefault(), "still a valid one-entry manifest");
             }
         }
 

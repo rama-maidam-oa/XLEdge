@@ -15,6 +15,9 @@ namespace XLEdge.Online
         /// <summary>The server's release index (manifest entries).</summary>
         Task<IReadOnlyList<VersionInfo>> GetReleasesAsync(CancellationToken ct);
 
+        /// <summary>OISR-23149: folderName -> required installer date from the last release list (raw JSON); empty before.</summary>
+        IReadOnlyDictionary<string, DateTime> RequiredInstallers { get; }
+
         /// <summary>One release's manifest.json text and zip bytes.</summary>
         Task<(string ManifestJson, byte[] Zip)> DownloadAsync(string folderName, CancellationToken ct);
     }
@@ -68,8 +71,11 @@ namespace XLEdge.Online
             List<VersionInfo> released = OnlineReleaseFilter.ReleasedOnly(json, parsed.AllVersions);
             int hidden = parsed.AllVersions.Count - released.Count;
             if (hidden > 0) _logger?.LogInfo($"OnlineReleaseClient: {hidden} server release(s) not marked for release - not shown.");
+            RequiredInstallers = InstallerRequirement.ReadIndex(json);
             return released;
         }
+
+        public IReadOnlyDictionary<string, DateTime> RequiredInstallers { get; private set; } = new Dictionary<string, DateTime>();
 
         public async Task<(string ManifestJson, byte[] Zip)> DownloadAsync(string folderName, CancellationToken ct)
         {

@@ -68,6 +68,12 @@ namespace XLEdge.Views
             if (refusal != null)
                 return Fail($"This version cannot be loaded: it {refusal}.");
 
+            // OISR-23149: built for a later MSI than this shell's.
+            DateTime? requiredInstaller = Online.InstallerRequirement.ReadManifest(File.ReadAllText(manifest));
+            if (requiredInstaller.HasValue && requiredInstaller.Value > Online.InstallerRequirement.Installed())
+                return Fail($"This version needs the XLEdge installer of {Online.InstallerRequirement.Display(requiredInstaller.Value)}. " +
+                            "Close Excel, download the XLEdge installer from the environment and install it.");
+
             var result = new OfflineScanResult { ManifestPath = manifest, ZipPath = zip, Release = release };
             DateTime? loaded = ReleaseDates.TryParse(loadedReleaseDate);
             DateTime? candidate = ReleaseDates.TryParse(release.ReleaseDate);

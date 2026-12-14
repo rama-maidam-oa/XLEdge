@@ -72,7 +72,16 @@ namespace XLEdge.Tests
                 Write(newer, contract: ContractInfo.Version + 1);
                 StringAssert.Contains(OfflineReleaseScanner.Scan(newer, null, null).Message, "needs a newer XLEdge installer");
 
-                foreach (var dir in new[] { missing, empty, bad, noSum, wrong, newer })
+                // OISR-23149: built for a later MSI than this shell's InstallerRelease.
+                string laterMsi = t.Combine("latermsi");
+                var lm = Write(laterMsi);
+                DateTime later = XLEdge.Online.InstallerRequirement.Installed().AddDays(1);
+                File.WriteAllText(lm.Manifest, File.ReadAllText(lm.Manifest).Replace("\"version\"",
+                    "\"requiresInstaller\": \"" + later.ToString("yyyy-MM-dd") + "\", \"version\""));
+                Assert.AreEqual($"This version needs the XLEdge installer of {XLEdge.Online.InstallerRequirement.Display(later)}. Close Excel, download the XLEdge installer from the environment and install it.",
+                    OfflineReleaseScanner.Scan(laterMsi, null, null).Message);
+
+                foreach (var dir in new[] { missing, empty, bad, noSum, wrong, newer, laterMsi })
                     Assert.IsFalse(OfflineReleaseScanner.Scan(dir, null, null).Ok, dir);
             }
         }

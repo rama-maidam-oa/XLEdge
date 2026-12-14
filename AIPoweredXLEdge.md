@@ -445,6 +445,37 @@ reason, and record it in the fix's entry ("Same-issue sweep:"). A fix without a 
   recreated.
   - Same-issue sweep (pattern: Responsibility row I:K protection): only `ParamsControlSheetBuilder` in the 11.1.3 tree;
     the frozen 11.1.2 `XLEdge\` tree was left as is; VB xledge has no such protection; GLSense has no ORACLE_RESP_ID lock.
+- **OISR-23149** (14-Dec-2026, port of GLSense 11.1.3 `16a8aca`/`7aaf4a0`/`206a479`; design in GLSense's
+  `docs/superpowers/specs/2026-12-14-installer-aware-updates-design.md`): after login, the add-in decides between Reload and a
+  new MSI.
+  - `XLEdgeSharedVersion.cs` gets `[assembly: AssemblyMetadata("InstallerRelease", "yyyy-MM-dd")]`. Bump it on every MSI
+    release only (2026-12-11 is a placeholder: set it to the date of the MSI that ships this).
+  - `post_build.ps1` reads it as text (the Bitdefender rule) and writes it as `"requiresInstaller"`.
+  - `XLEdge\Online\InstallerRequirement` reads the requirement from the raw index/manifest JSON, never `VersionInfo`.
+    `OnlineReleaseClient.RequiredInstallers` exposes it; `IOnlineReleaseSource` gains that property (a shell-internal
+    interface, not the contract).
+  - `OnlineReleaseClassifier.Classify` takes the requirements and the shell's date: a release built for a later MSI gets
+    `RequiredInstaller` and `NeedsNewerInstall` (status "Needs installer of dd-MMM-yyyy", not tickable). The newest new
+    release is ticked after this marking, so the default tick lands on the newest loadable release (GLSense unticks
+    afterwards and loses the default).
+  - Post-login check (`AddinModule.FindNewerAddinRelease`, through `OnlineReleaseClassifier.Decide`): if any release newer
+    than the loaded one needs a newer install - a later MSI, or (new here) a newer contract, which used to be skipped
+    silently - the shell shows "A new XLEdge installer is available (released dd-MMM-yyyy). This update can't be applied
+    with Reload. Close Excel, download the XLEdge installer from the environment and install it." (no date for the
+    contract case) and returns null, so no reload is offered.
+  - **No contract change (still 6):** the shell shows the message itself, through a new `IHostUi.ShowInfo` on Excel's thread
+    (`_excelDispatcher.Invoke`). Its callers - the core's check, or GLSense's through `CheckAddinUpdate` - wait off Excel's
+    thread, so the box comes before their prompt or broadcast. This also covers the GLSense-owns-the-prompt case that
+    GLSense's own port leaves open.
+  - Reload window: Online logs a warning for such releases and skips the "No updates found" box when they are the only ones.
+    Offline refuses a manifest whose `requiresInstaller` is later than the shell's.
+  - Tests: `OnlineReleaseClientTests` (client reads the requirement; classifier and `Decide`, including a mixed list, a shell
+    without the attribute, and a newer contract; date/index/manifest parsing), `OfflineReleaseScannerTests.Scan_Refusals`,
+    `CorePackageTests.Manifest_RecordsTheInstallerRelease_AsRequiresInstaller`.
+  - Same-issue sweep (pattern: a release offered without checking it fits the installed shell): post-login check, Online,
+    Offline (all covered). Version History lists only releases already on this machine (left as is, as GLSense).
+    Shells installed before this MSI don't read `requiresInstaller`: until everyone has it, a zip that needs the new shell
+    must not be `release: true`.
 
 ## Pending stages
 

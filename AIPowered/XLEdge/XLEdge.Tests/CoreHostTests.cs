@@ -88,6 +88,7 @@ namespace XLEdge.Tests
             public bool ConfirmCloseOpenWindows(string[] titles) { _r.Add("Confirm:" + string.Join("|", titles)); return ConfirmAnswer; }
             public IReloadProgress ShowProgress(string currentVersion, string currentReleaseDate) { _r.Add("ProgressShown:" + currentVersion); return new Progress(_r, this); }
             public void ShowError(string message, string title) { _r.Add("Error"); Errors.Add(title + ": " + message); }
+            public void ShowInfo(string message, string title) => _r.Add("Info:" + title);
 
             /// <summary>Most turns of the message pump a wait gets before it times out.</summary>
             public int MaxPumpTurns = 20;

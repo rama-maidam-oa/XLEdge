@@ -253,11 +253,16 @@ namespace XLEdge.Views
 
                 LogStep("Checking the server for updates...");
                 IReadOnlyList<VersionInfo> releases;
+                IReadOnlyDictionary<string, DateTime> required;
                 using (IOnlineReleaseSource source = _sourceFactory(_login))
+                {
                     releases = await source.GetReleasesAsync(token);
+                    required = source.RequiredInstallers;
+                }
                 LogStep("Parsing release list...");
                 ReleaseHistoryStore.TryReadAll(_context.Paths.ReleaseHistoryFile, out List<ReleaseEntry> local);
-                List<OnlineReleaseRow> rows = OnlineReleaseClassifier.Classify(releases, local, _context.Version, _context.ReleaseDate);
+                List<OnlineReleaseRow> rows = OnlineReleaseClassifier.Classify(releases, local, _context.Version, _context.ReleaseDate,
+                                                                               required, InstallerRequirement.Installed());
                 // After an await this may run on a pool thread (no synchronization context in the add-in): the list is bound.
                 OnUi(() =>
                 {
@@ -268,8 +273,12 @@ namespace XLEdge.Views
                     }
                 });
                 int fresh = rows.Count(r => r.IsSelectable);
-                if (fresh == 0) ShowNoUpdates();
-                else LogSuccess($"Found {fresh} release(s) not yet on this machine.");
+                int needInstaller = rows.Count(r => r.RequiredInstaller.HasValue);
+                if (needInstaller > 0)
+                    LogWarning($"{needInstaller} release(s) need a newer XLEdge installer and can't be loaded with Reload. " +
+                               "Close Excel, download the XLEdge installer from the environment and install it.");
+                if (fresh == 0 && needInstaller == 0) ShowNoUpdates();
+                else if (fresh > 0) LogSuccess($"Found {fresh} release(s) not yet on this machine.");
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {

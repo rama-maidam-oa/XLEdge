@@ -83,6 +83,23 @@ namespace XLEdge.Tests
         }
 
         [TestMethod]
+        public void Client_ReadsEachReleasesRequiredInstaller_FromTheRawIndex()
+        {
+            // OISR-23149: "requiresInstaller" is read from the JSON, never from VersionInfo.
+            string Needs(string folder, string date) => Entry("11.1.4", "2026-11-10T10:00:00", folder).TrimEnd('}') + ",\"requiresInstaller\":\"" + date + "\"}";
+            var server = new FakeServer();
+            server.Bodies[Base + "/manifests" + AddinTypeQuery] = System.Text.Encoding.UTF8.GetBytes("[" + string.Join(",",
+                Needs("vNew", "2026-12-11"), Entry("11.1.3", "2026-11-03T10:00:00", "vOld"), Needs("vBad", "11/12/2026")) + "]");
+            using (var client = new OnlineReleaseClient(Login(), new RecordingLogger(), server))
+            {
+                Assert.AreEqual(0, client.RequiredInstallers.Count, "empty before the list is read");
+                client.GetReleasesAsync(CancellationToken.None).GetAwaiter().GetResult();
+                CollectionAssert.AreEquivalent(new[] { "vNew" }, client.RequiredInstallers.Keys.ToArray(), "no field / unparseable = no requirement");
+                Assert.AreEqual(new DateTime(2026, 12, 11), client.RequiredInstallers["VNEW"], "folder names match case-insensitively");
+            }
+        }
+
+        [TestMethod]
         public void Client_DownloadsManifestAndZip_OfTheEscapedFolder()
         {
             var server = new FakeServer();
@@ -198,6 +215,91 @@ namespace XLEdge.Tests
             Assert.AreEqual("Needs a newer XLEdge install", rows[0].StatusText);
             Assert.IsFalse(rows[0].IsSelectable || rows[0].IsChecked);
             Assert.IsTrue(rows[1].IsChecked, "the newest release this shell can load is ticked");
+        }
+
+        // ---- OISR-23149: releases built for a later installer ----
+
+        private static readonly DateTime Dec01 = new DateTime(2026, 12, 1), Dec11 = new DateTime(2026, 12, 11);
+
+        private static Dictionary<string, DateTime> Required(params (string Folder, DateTime Date)[] entries) =>
+            entries.ToDictionary(e => e.Folder, e => e.Date, StringComparer.OrdinalIgnoreCase);
+
+        [TestMethod]
+        public void Classify_AReleaseNeedingALaterInstaller_IsNotSelectable_AndTheNewestLoadableOneIsTicked()
+        {
+            var server = new[] { V("11.1.3", "2026-12-14T10:00:00", "v14"), V("11.1.3", "2026-12-04T10:00:00", "v04"), V("11.1.3", "2026-12-01T10:00:00", "v01") };
+            var rows = OnlineReleaseClassifier.Classify(server, new List<ReleaseEntry>(), "11.1.3", "2026-12-01T10:00:00",
+                                                        Required(("v14", Dec11), ("v04", Dec01)), Dec01);
+            Assert.AreEqual("Needs installer of 11-Dec-2026", rows[0].StatusText);
+            Assert.IsTrue(rows[0].NeedsNewerInstall);
+            Assert.IsFalse(rows[0].IsSelectable || rows[0].IsChecked, "the newest release would be pre-ticked, but it needs the new MSI");
+            Assert.IsNull(rows[1].RequiredInstaller, "built for the installed MSI");
+            Assert.IsTrue(rows[1].IsChecked, "the newest release this installer can load is ticked instead");
+            Assert.IsNull(rows[2].RequiredInstaller, "the loaded release is never marked");
+        }
+
+        [TestMethod]
+        public void Classify_HostWithoutAnInstallerRelease_TreatsEveryRequirementAsNewer()
+        {
+            var rows = OnlineReleaseClassifier.Classify(new[] { V("11.1.4", "2026-12-04T10:00:00", "vReq"), V("11.1.4", "2026-12-05T10:00:00", "vNone") },
+                                                        new List<ReleaseEntry>(), "11.1.3", "2026-12-01T10:00:00", Required(("vReq", Dec01)), DateTime.MinValue);
+            Assert.AreEqual(Dec01, rows.Single(r => r.FolderName == "vReq").RequiredInstaller);
+            Assert.IsNull(rows.Single(r => r.FolderName == "vNone").RequiredInstaller, "no requirement stays loadable");
+            Assert.IsTrue(rows.Single(r => r.FolderName == "vNone").IsChecked);
+        }
+
+        [TestMethod]
+        public void Decide_AMixedList_GivesTheInstallerMessageOnly()
+        {
+            var rows = OnlineReleaseClassifier.Classify(new[] { V("11.1.3", "2026-12-04T10:00:00", "v04"), V("11.1.3", "2026-12-14T10:00:00", "v14") },
+                                                        new List<ReleaseEntry>(), "11.1.3", "2026-12-02T10:00:00", Required(("v14", Dec11)), Dec01);
+            UpdateCheckResult result = OnlineReleaseClassifier.Decide(rows, new DateTime(2026, 12, 2, 10, 0, 0));
+            Assert.IsTrue(result.NeedsInstaller);
+            Assert.AreEqual(Dec11, result.RequiredInstaller);
+            Assert.IsNull(result.Reload, "no reload is offered");
+        }
+
+        [TestMethod]
+        public void Decide_OnlyLoadableNewerReleases_ReloadsTheNewest_AndIgnoresOlderOnesNeedingAnInstaller()
+        {
+            var rows = OnlineReleaseClassifier.Classify(new[] { V("11.1.3", "2026-12-04T10:00:00", "v04"), V("11.1.3", "2026-12-07T10:00:00", "v07"),
+                                                                V("11.1.3", "2026-11-20T10:00:00", "vOld") },
+                                                        new List<ReleaseEntry>(), "11.1.3", "2026-12-02T10:00:00", Required(("vOld", Dec11)), Dec01);
+            UpdateCheckResult result = OnlineReleaseClassifier.Decide(rows, new DateTime(2026, 12, 2, 10, 0, 0));
+            Assert.IsFalse(result.NeedsInstaller, "a release older than the loaded one is not an update");
+            Assert.AreEqual("v07", result.Reload.FolderName);
+        }
+
+        [TestMethod]
+        public void Decide_ANewerReleaseForANewerContract_AlsoAsksForTheInstaller_WithoutADate()
+        {
+            var tooNew = V("11.2.0", "2026-12-14T10:00:00", "vNext");
+            tooNew.ContractVersion = ContractInfo.Version + 1;
+            var rows = OnlineReleaseClassifier.Classify(new[] { tooNew }, new List<ReleaseEntry>(), "11.1.3", "2026-12-02T10:00:00");
+            UpdateCheckResult result = OnlineReleaseClassifier.Decide(rows, new DateTime(2026, 12, 2, 10, 0, 0));
+            Assert.IsTrue(result.NeedsInstaller);
+            Assert.IsNull(result.RequiredInstaller);
+            Assert.IsNull(result.Reload);
+        }
+
+        [TestMethod]
+        public void InstallerRequirement_ParsesIndexAndManifest()
+        {
+            Assert.AreEqual(Dec11, InstallerRequirement.TryParse("2026-12-11"));
+            foreach (string bad in new[] { null, "", "11/12/2026", "2026-12-11T10:00:00" })
+                Assert.IsNull(InstallerRequirement.TryParse(bad), bad ?? "null");
+            Assert.AreEqual("11-Dec-2026", InstallerRequirement.Display(Dec11));
+
+            var index = InstallerRequirement.ReadIndex("[{\"folderName\":\"vA\",\"requiresInstaller\":\"2026-12-01\"},{\"folderName\":\"vB\"},{\"requiresInstaller\":\"2026-12-11\"}]");
+            Assert.AreEqual(1, index.Count, "an entry without folderName or without a requirement is skipped");
+            Assert.AreEqual(Dec01, index["VA"]);
+            Assert.AreEqual(0, InstallerRequirement.ReadIndex("not json").Count);
+
+            Assert.AreEqual(Dec11, InstallerRequirement.ReadManifest("[{\"requiresInstaller\":\"2026-12-01\"},{\"requiresInstaller\":\"2026-12-11\"}]"), "array: the latest");
+            Assert.AreEqual(Dec11, InstallerRequirement.ReadManifest("{\"requiresInstaller\":\"2026-12-11\"}"), "a single object");
+            Assert.IsNull(InstallerRequirement.ReadManifest("[{\"version\":\"11.1.3\"}]"));
+
+            Assert.IsNotNull(InstallerRequirement.Read(typeof(InstallerRequirement).Assembly), "the shell carries its InstallerRelease (XLEdgeSharedVersion.cs)");
         }
 
         [TestMethod]

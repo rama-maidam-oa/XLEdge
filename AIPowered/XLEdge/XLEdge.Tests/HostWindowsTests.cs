@@ -128,6 +128,8 @@ namespace XLEdge.Tests
             /// <summary>Runs after a folder's download returned (e.g. the user cancelling while it is catalogued).</summary>
             public Action<string> AfterDownload;
             public readonly List<string> Downloaded = new List<string>();
+            public Dictionary<string, DateTime> Required = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            public IReadOnlyDictionary<string, DateTime> RequiredInstallers => Required;
             public Task<IReadOnlyList<VersionInfo>> GetReleasesAsync(CancellationToken ct) =>
                 ListFailure != null ? Task.FromException<IReadOnlyList<VersionInfo>>(ListFailure) : Task.FromResult<IReadOnlyList<VersionInfo>>(Releases);
             public async Task<(string ManifestJson, byte[] Zip)> DownloadAsync(string folderName, CancellationToken ct)

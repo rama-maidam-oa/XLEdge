@@ -15,6 +15,9 @@ namespace XLEdge.Hosting
 
         void ShowError(string message, string title);
 
+        /// <summary>An information message owned by Excel (OK only); never throws.</summary>
+        void ShowInfo(string message, string title);
+
         /// <summary>
         /// Keeps Excel's messages flowing on this thread while <paramref name="condition"/> is true, so the core's async work
         /// (e.g. its logout) can run. True when the condition ended, false when <paramref name="timeout"/> passed first.
