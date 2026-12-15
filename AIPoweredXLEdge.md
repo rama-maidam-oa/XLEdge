@@ -485,6 +485,12 @@ reason, and record it in the fix's entry ("Same-issue sweep:"). A fix without a 
   - Same-issue sweep (pattern: Yes/No message box): `WpfHostUi.ConfirmCloseOpenWindows` ("windows still open, reload
     anyway?") is now OK/Cancel too. Core prompts use `XLEdgeMessageWindow`, whose own drawn X works for every button set -
     not affected. No other host Yes/No box.
+- **OISR-22190**: Options > "Preserve user formatting on refresh or run" - label and tooltip reworded to the product
+  wording (was "Preserve user applied formats on refresh or run."). Text only: behaviour and default (unchecked) are
+  already as asked since OISR-22179 (`PreserveFormats`, `ReportGenerator` skips re-stamping formats when checked).
+  - Same-issue sweep (pattern: old label text): only the Options XAML plus two code comments quoting it
+    (`ReportGenerator.cs`, `XLEdgeAppState.cs`) - all updated. No test asserts on the label. Frozen 11.1.2 tree and the
+    decommissioned VB add-in left as they are.
 
 ## Pending stages
 

@@ -181,13 +181,13 @@
                 <Border Grid.Row="6" BorderBrush="{StaticResource BackgroundBrush}" BorderThickness="0,4,0,1" Padding="14,10">
                     <CheckBox x:Name="chkOverrideFormats"
                               Style="{StaticResource ModernToggleSwitch}"
-                              Content="Preserve user applied formats on refresh or run."
+                              Content="Preserve user formatting on refresh or run"
                               IsChecked="{Binding PreserveFormats, Mode=TwoWay}">
                         <CheckBox.ToolTip>
                             <ToolTip Style="{StaticResource ChromeStyleToolTip}">
                                 <StackPanel MaxWidth="300">
-                                    <TextBlock Text="Preserve user applied formats on refresh or run" FontWeight="Bold" FontSize="12" TextWrapping="Wrap"/>
-                                    <TextBlock Text="When checked, refreshing a sheet/book or re-running a report leaves your manual cell formatting untouched. When unchecked, the report's default formatting is re-applied."
+                                    <TextBlock Text="Preserve user formatting on refresh or run" FontWeight="Bold" FontSize="12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="When enabled, user-applied formatting is preserved when the report is refreshed or run again. When disabled, the formatting defined in the report is applied."
                                                FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </ToolTip>

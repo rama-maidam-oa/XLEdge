@@ -250,7 +250,7 @@ namespace XLEdge
         /// the user's saved preferences file, so existing users who already have this set to
         /// false keep their choice.</summary>
         public bool ShowSegmentSelectionWindow { get; set; } = true;
-        /// <summary>Backs the "Preserve user applied formats on refresh or run" option: true means
+        /// <summary>Backs the "Preserve user formatting on refresh or run" option: true means
         /// preserve (skip re-stamping format), false means apply the report's default format.
         /// Renamed from OverrideFormats (was inverted from its own name) to match VB.NET's
         /// PreserveFormats rename (OISR-22179) - this is a pre-delivery product name/JSON-key change,

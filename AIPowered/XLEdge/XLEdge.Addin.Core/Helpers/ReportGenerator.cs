@@ -4582,7 +4582,7 @@ namespace XLEdge.Helpers
                 var writeRange = ctx.Sheet.Range[colStartCell, colEndCell];
 
                 // Only re-stamp report formatting when the user has NOT opted to preserve their own
-                // formatting via "Preserve user applied formats on refresh or run" - otherwise leave
+                // formatting via "Preserve user formatting on refresh or run" - otherwise leave
                 // whatever format is already on the cell (the server-declared format from initial
                 // build, or the user's own manual override) untouched, matching VB.NET's
                 // WriteDataTableColumnWiseUsingTuples behavior.
