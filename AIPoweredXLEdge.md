@@ -492,6 +492,34 @@ reason, and record it in the fix's entry ("Same-issue sweep:"). A fix without a 
     (`ReportGenerator.cs`, `XLEdgeAppState.cs`) - all updated. No test asserts on the label. Frozen 11.1.2 tree and the
     decommissioned VB add-in left as they are.
 
+- **OISR-23151** (16-Dec-2026, commit `14fa333`): scheduled output (`process/excel-data?type=csv`) wrote an extra row.
+  - Cause: that endpoint doesn't quote values, so a value ending in a bare CR (ENAME `CRLF\r`) reached `ParseCsv` unquoted and
+    `StringReader.ReadLine` ended the record at the lone `\r`; the rest of the row became a junk row. `report/runner` quotes
+    every value, so on-demand runs were fine.
+  - Fix: `ReportGenerator.ParseCsv` splits records only at `\n` / `\r\n`; a lone `\r` inside a record becomes `\n` (what the
+    quoted value already became through the OISR-22143 join). Core copy only (same precedent as OISR-22143); parity on
+    `ReportGenerator.cs` was already broken by that. Test `CoreHelperGoldenTests.ParseCsv_KeepsARecordWhole_WhenAValueHoldsACarriageReturn`
+    (`CoreProbe.CsvRecords`).
+  - Shipped DLL-only `v11.1.3_2026-12-16T11-25-12` (orbitbootapp `200120f0b9`), then inside the 16-Dec MSI below.
+- **OISR-23149 / System.Text.Json 10.0.16** (16-Dec-2026, `954d41a` packages, `663a530` installer date 2026-12-16):
+  GHSA-jhxf-6qff-p2jg / CVE-2026-128145. System.Text.Json, System.Text.Encodings.Web, System.IO.Pipelines and
+  Microsoft.Bcl.AsyncInterfaces 10.0.11 -> 10.0.16 (packages.config, csproj, vdproj, test project). Shell and Shared change,
+  so full MSI release; GLSense the same (its `c884e23` / `2ae3fb9`).
+- **OISR-23108** (16-Dec-2026, commit `4faae3d`): with several workbooks open, the session ended in one pane only.
+  - Cause: the Orbit page's idle timer (`ORBIT.util.SessionMonitor`) runs per pane; when it runs out it deletes
+    `X-Auth-Token` and shows its "Session Expired" box in place (no navigation). The add-in only reacted to a pane going to
+    `loggedout=true` / `applogout`, and only for that pane.
+  - Fix: `ADXExcelTaskPane1` (new code, above the 11.1.2 section) adds `SessionWatchScript` to every page
+    (`AddScriptToExecuteOnDocumentCreatedAsync`, again on NavigationCompleted). It posts `xledge:session-ended` when the page
+    deleted its own existing token and has none 1.5 s later (a login replaces it at once). `sessionExpired=true` /
+    `invalidsession=true` addresses count too (`EndsTheSession`). `AddinModule.LogoffOnSessionEnded` then runs the Logout
+    button's `LogoffFromAddinAsync` once (all panes, GLSense, LoggedOut ribbon), only while logged in.
+    No 11.1.2-parity method changed. Test `CoreHandlersTests.SessionEnd_InOnePane_IsRecognised_OnlyFromTheInstancesOwnLoggedInPages`.
+  - Known limit: the idle timer stays per pane, so an idle pane can end the session while another is in use (web change in
+    `SessionMonitor.js` would fix that; told to the web developer on the ticket).
+  - Shipped in the 16-Dec 14:15 MSI rebuild: release `v11.1.3_2026-12-16T14-14-17`, orbitbootapp `60264d8d98`. Compiled only;
+    not run in Excel, test suite not run.
+
 ## Pending stages
 
 - **3** — remaining pane/login items not covered by 2e, if the Excel check finds any (spec §5 phase 3 was pulled into 2e).
