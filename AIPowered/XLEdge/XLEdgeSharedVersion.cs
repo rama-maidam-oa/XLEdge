@@ -18,4 +18,4 @@ using System.Reflection;
 // <release_date> in orbit-artifacts.xml; never for a DLL-only release. post_build.ps1 writes it into every
 // manifest.json as "requiresInstaller", and the shell compares it with its own value to tell "reload" from
 // "install the new MSI" (OISR-23149; GLSense docs/superpowers/specs/2026-12-14-installer-aware-updates-design.md).
-[assembly: AssemblyMetadata("InstallerRelease", "2026-12-14")]
+[assembly: AssemblyMetadata("InstallerRelease", "2026-12-16")]
