@@ -5191,21 +5191,28 @@ namespace XLEdge.Helpers
         {
             if (string.IsNullOrEmpty(csv)) yield break;
 
-            using var reader = new StringReader(csv);
-            string line;
-            while ((line = reader.ReadLine()) != null)
+            // OISR-23151: a record ends only at \n or \r\n. ReadLine also ended one at a lone \r, and
+            // process/excel-data does not quote a value holding one (ENAME "CRLF\r"), so the record split
+            // and its last column became a junk row. A lone \r inside a record is kept as \n - what the
+            // quoted (report/runner) value already became through the OISR-22143 join below.
+            string[] lines = csv.Split('\n');
+            int count = lines[lines.Length - 1].Length == 0 ? lines.Length - 1 : lines.Length;
+            for (int i = 0; i < count; i++)
             {
+                string line = CsvRecordLine(lines[i]);
                 // OISR-22143: a quoted value can contain a line break (e.g. an ENAME typed with Enter).
-                // ReadLine splits it, which cut the record in two (lost columns + a junk row). An odd
-                // number of quotes means the record is still open, so keep the next line in it.
-                string next;
-                while (line.Count(c => c == '"') % 2 == 1 && (next = reader.ReadLine()) != null)
+                // An odd number of quotes means the record is still open, so keep the next line in it.
+                while (line.Count(c => c == '"') % 2 == 1 && i + 1 < count)
                 {
-                    line += "\n" + next;
+                    line += "\n" + CsvRecordLine(lines[++i]);
                 }
                 yield return ParseCsvLine(line);
             }
         }
+
+        // Drops the line's own \r (of a \r\n ending) and turns any other \r into \n.
+        private static string CsvRecordLine(string line) =>
+            (line.EndsWith("\r", StringComparison.Ordinal) ? line.Substring(0, line.Length - 1) : line).Replace('\r', '\n');
 
         // Extracted from ParseCsv - splits one CSV line into fields, honoring quoted fields and
         // escaped ("") double-quotes within them.

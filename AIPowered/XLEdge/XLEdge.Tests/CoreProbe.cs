@@ -41,6 +41,11 @@ namespace XLEdge.Tests
         /// <summary>Whether a static member is non-null (for members whose value cannot cross the domain boundary).</summary>
         public bool HasStatic(string typeName, string member) => CallStatic(typeName, member) != null;
 
+        /// <summary>ReportGenerator.ParseCsv's records, each as its fields joined with '|'.</summary>
+        public string[] CsvRecords(string csv) =>
+            ((System.Collections.Generic.IEnumerable<System.Collections.Generic.List<string>>)CallStatic("XLEdge.Helpers.ReportGenerator", "ParseCsv", csv))
+                .Select(r => string.Join("|", r)).ToArray();
+
         private readonly System.Collections.Generic.List<object> _instances = new System.Collections.Generic.List<object>();
 
         /// <summary>Creates an instance of a core type in this domain; returns a handle for <see cref="CallOnInstance"/>.</summary>

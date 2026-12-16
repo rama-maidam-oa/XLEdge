@@ -29,6 +29,22 @@ namespace XLEdge.Tests
         }
 
         [TestMethod]
+        public void ParseCsv_KeepsARecordWhole_WhenAValueHoldsACarriageReturn()
+        {
+            var (domain, probe) = CoreProbe.Create("CoreCsv");
+            try
+            {
+                // OISR-23151: process/excel-data leaves "CRLF\r" unquoted; report/runner quotes it. Both give one record.
+                CollectionAssert.AreEqual(new[] { "A|B", "10|CRLF\n|2,100.00", "20|x|1" },
+                    probe.CsvRecords("A,B\r\n10,CRLF\r,\"2,100.00\"\r\n20,x,1\r\n"));
+                CollectionAssert.AreEqual(new[] { "A|B", "10|CRLF\n|2100" }, probe.CsvRecords("\"A\",\"B\"\n\"10\",\"CRLF\r\",\"2100\"\n"));
+                // OISR-22143: a quoted line break still keeps the record whole.
+                CollectionAssert.AreEqual(new[] { "1|a\nb|2" }, probe.CsvRecords("1,\"a\r\nb\",2"));
+            }
+            finally { AppDomain.Unload(domain); }
+        }
+
+        [TestMethod]
         public void GoldenTable_CoversEveryCultureAndTheBranchesThatMatter()
         {
             string[] lines = GoldenValues.Lines;
