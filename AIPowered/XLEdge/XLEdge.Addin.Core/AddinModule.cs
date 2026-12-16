@@ -2527,6 +2527,32 @@ namespace XLEdge
             }
         }
 
+        // OISR-23108: set while a session-end logoff runs, so the other panes reporting the same end start no second one.
+        private int _sessionEndLogoffRunning;
+
+        /// <summary>
+        /// OISR-23108: the session ended in one workbook's pane (ADXExcelTaskPane1.OnSessionEnd). Logs every workbook out the way
+        /// the Logout button does - each pane, GLSense, the logged-out ribbon - once, and only while logged in.
+        /// </summary>
+        internal void LogoffOnSessionEnded()
+        {
+            if (!XLEdgeAppState.Instance.IsLoginCompleted) return;
+            if (Interlocked.Exchange(ref _sessionEndLogoffRunning, 1) == 1) return;
+            ExcelThreadContext.Track(LogoffOnSessionEndedAsync());
+        }
+
+        private async Task LogoffOnSessionEndedAsync()
+        {
+            try
+            {
+                await LogoffFromAddinAsync();
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _sessionEndLogoffRunning, 0);
+            }
+        }
+
         private async void RibEdgeLogout_OnClick(object sender, object control, bool pressed)
         {
 

@@ -185,7 +185,104 @@ namespace XLEdge
 
             WebCtrl.CoreWebView2.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All);
 
+            HookSessionEndWatch();
+
             _webViewEventsHooked = true;
+        }
+
+        // ---- OISR-23108: one workbook's session ends -> every workbook logs out ------------------------------------------------
+        // The Orbit page's own idle timer runs in each pane on its own. When it runs out it deletes the login token and shows its
+        // "Session Expired" box without leaving the page, so the add-in never saw it and the other workbooks stayed logged in.
+        // A script in every page reports that; the add-in then runs the Logout button's logout (all panes, GLSense, ribbon).
+
+        internal const string SessionEndedMessage = "xledge:session-ended";
+
+        /// <summary>
+        /// Reports, once, a page that deleted its own existing login token and has none 1.5 s later. A login also deletes the
+        /// token and stores the new one at once, so it is not reported; a page that navigates away (logout) loses the timer.
+        /// </summary>
+        internal const string SessionWatchScript =
+            "(function(){if(window.__xledgeSessionWatch||!window.chrome||!window.chrome.webview)return;window.__xledgeSessionWatch=true;" +
+            "var K='X-Auth-Token',t=null,sent=false;" +
+            "function check(){t=null;try{if(!sent&&!window.localStorage.getItem(K)){sent=true;window.chrome.webview.postMessage('" + SessionEndedMessage + "');}}catch(e){}}" +
+            "try{var rm=Storage.prototype.removeItem;Storage.prototype.removeItem=function(k){var had=false;" +
+            "try{had=this===window.localStorage&&k===K&&this.getItem(K)!==null;}catch(e){}" +
+            "var r=rm.apply(this,arguments);if(had){if(t)clearTimeout(t);t=setTimeout(check,1500);}return r;};}catch(e){}})();";
+
+        private void HookSessionEndWatch()
+        {
+            try
+            {
+                CoreWebView2 web = WebCtrl.CoreWebView2;
+                web.WebMessageReceived -= SessionEndMessageReceived;
+                web.WebMessageReceived += SessionEndMessageReceived;
+                web.SourceChanged -= SessionEndSourceChanged;
+                web.SourceChanged += SessionEndSourceChanged;
+                web.NavigationCompleted -= SessionWatchOnNavigationCompleted;
+                web.NavigationCompleted += SessionWatchOnNavigationCompleted;
+                ExcelThreadContext.Track(AddSessionWatchScriptAsync(web));
+            }
+            catch (Exception ex) { LogUtility.LogException(ex, "ADXExcelTaskPane1.HookSessionEndWatch"); }
+        }
+
+        private static async Task AddSessionWatchScriptAsync(CoreWebView2 web)
+        {
+            try { await web.AddScriptToExecuteOnDocumentCreatedAsync(SessionWatchScript); }
+            catch (Exception ex) { LogUtility.LogException(ex, "ADXExcelTaskPane1: adding the session watch failed"); }
+        }
+
+        // A page that loaded before the script was registered gets it here (the script runs only once per page).
+        private void SessionWatchOnNavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
+        {
+            try
+            {
+                if (e.IsSuccess && WebCtrl?.CoreWebView2 != null) ExcelThreadContext.Track(RunSessionWatchAsync(WebCtrl.CoreWebView2));
+            }
+            catch (Exception ex) { LogUtility.LogDebug($"ADXExcelTaskPane1: session watch not added after navigation - {ex.Message}"); }
+        }
+
+        private static async Task RunSessionWatchAsync(CoreWebView2 web)
+        {
+            try { await web.ExecuteScriptAsync(SessionWatchScript); }
+            catch (Exception ex) { LogUtility.LogDebug($"ADXExcelTaskPane1: session watch not added after navigation - {ex.Message}"); }
+        }
+
+        private void SessionEndMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
+        {
+            string message;
+            try { message = e.TryGetWebMessageAsString(); }
+            catch (ArgumentException) { return; } // not a string: some other message of the page
+            if (message != SessionEndedMessage) return;
+            OnSessionEnd(message, e.Source);
+        }
+
+        private void SessionEndSourceChanged(object sender, CoreWebView2SourceChangedEventArgs e) =>
+            OnSessionEnd(null, WebCtrl?.CoreWebView2?.Source ?? string.Empty);
+
+        private void OnSessionEnd(string? message, string source)
+        {
+            try
+            {
+                if (!appState.IsLoginCompleted || !EndsTheSession(message, source, appState.LoginUrl, _homeOrigin)) return;
+                LogUtility.LogInfo($"ADXExcelTaskPane1: the session ended in this workbook's pane ({(message != null ? "page logged out" : source)}) - logging out every workbook.");
+                XLEdge.AddinModule.CurrentInstance?.LogoffOnSessionEnded();
+            }
+            catch (Exception ex) { LogUtility.LogException(ex, "ADXExcelTaskPane1.OnSessionEnd"); }
+        }
+
+        /// <summary>
+        /// True when the instance's page in a pane shows that the session ended: the page reported its token gone
+        /// (<paramref name="message"/> = <see cref="SessionEndedMessage"/>, not from a logout page the add-in itself opened), or,
+        /// with no message, the page went to the instance's "session expired" / "invalid session" address.
+        /// </summary>
+        internal static bool EndsTheSession(string? message, string source, string loginUrl, string? homeOrigin = null)
+        {
+            if (!IsInstancePage(source, loginUrl, homeOrigin)) return false;
+            bool logoutPage = source.IndexOf("loggedout=true", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                              source.IndexOf("applogout", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (message != null) return message == SessionEndedMessage && !logoutPage;
+            return source.IndexOf("sessionExpired=true", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   source.IndexOf("invalidsession=true", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private void RememberHomeOrigin(object sender, CoreWebView2SourceChangedEventArgs e)

@@ -62,6 +62,31 @@ namespace XLEdge.Tests
         }
 
         [TestMethod]
+        public void SessionEnd_InOnePane_IsRecognised_OnlyFromTheInstancesOwnLoggedInPages()
+        {
+            // OISR-23108: a pane's page reporting its token gone, or going to "session expired", logs every workbook out.
+            WithCore((p, _) =>
+            {
+                const string ended = "xledge:session-ended";
+                foreach (var (message, source, expected) in new (string, string, bool)[]
+                {
+                    (ended, "http://acme:8080/reporting/?excel=Y#Home", true),          // the page's idle timer ran out
+                    (ended, "http://acme:8080/reporting/?loggedout=true&excel=Y", false), // the add-in's own logout
+                    (ended, "http://acme:8080/web/secure/applogout", false),
+                    (ended, "http://evil/x", false),                                       // not the instance
+                    ("other", "http://acme:8080/reporting/?excel=Y#Home", false),
+                    (null, "http://acme:8080/reporting/?sessionExpired=true&excel=Y", true),
+                    (null, "http://acme:8080/reporting/?invalidsession=true", true),
+                    (null, "http://acme:8080/reporting/?excel=Y#Home", false),
+                    (null, "http://acme:8080/reporting/?loggedout=true", false),
+                    (null, "http://evil/?sessionExpired=true", false),
+                })
+                    Assert.AreEqual(expected, p.CallStatic("XLEdge.ADXExcelTaskPane1", "EndsTheSession", message, source, "http://acme:8080", null),
+                        $"{message} | {source}");
+            });
+        }
+
+        [TestMethod]
         public void ShellCalls_FromAPoolThread_RunOnExcelsThread()
         {
             // The shell's ribbon and panes are Add-in Express objects: 11.1.2's pane code can reach them after an await (pool thread).
