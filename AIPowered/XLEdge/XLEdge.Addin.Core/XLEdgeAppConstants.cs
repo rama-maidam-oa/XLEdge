@@ -3,8 +3,8 @@
     public static class XLEdgeAppConstants
     {
         // Default version info (can be overridden at runtime if needed)
-        public const string DefaultVersion = "11.1.3";
-        public const string DefaultCommitDate = "16-Dec-2026";
+        public const string DefaultVersion = "11.1.2";
+        public const string DefaultCommitDate = "18-Dec-2026";
 
         // Logging constants (used in LogHelper and AppPaths)
         public const long LogMaxFileSizeBytes = 20 * 1024 * 1024; // 20 MB
