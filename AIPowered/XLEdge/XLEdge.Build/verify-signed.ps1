@@ -39,7 +39,7 @@ finally {
     if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 if ($unsigned.Count -gt 0) {
-    Write-Output ("error XLEDGE0005: not signed - rebuild Release (/Rebuild) with sign_file.cmd in place: " + ($unsigned -join '; '))
+    Write-Output ("error XLEDGE0005: not signed - clear ORBIT_SIGN (or set it to ALL) and build Release with sign_file.cmd in place: " + ($unsigned -join '; '))
     exit 1
 }
 Write-Output "XLEdge: every shipped file of ours is signed."
