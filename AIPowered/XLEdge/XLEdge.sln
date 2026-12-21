@@ -48,7 +48,6 @@ Global
 		{28474CC4-88C0-40D3-AC9A-2DE4407C0A11}.Release|Any CPU.Build.0 = Release|Any CPU
 		{8610970F-C795-5FFF-0476-C018B8C3CA10}.Debug|Any CPU.ActiveCfg = Debug
 		{8610970F-C795-5FFF-0476-C018B8C3CA10}.Release|Any CPU.ActiveCfg = Release
-		{8610970F-C795-5FFF-0476-C018B8C3CA10}.Release|Any CPU.Build.0 = Release
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
