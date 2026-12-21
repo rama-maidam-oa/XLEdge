@@ -250,16 +250,19 @@ namespace XLEdge.Tests
 
         /// <summary>
         /// The developer's layout (03-Nov-2026, as GLSense AIPowered): the Add-in Express setup project lives in XLEdge.sln. It is
-        /// built in Release only: its pre-build signs and checks bin\Release, and its payload is the Release core zip.
+        /// built in Release only: its pre-build signs and checks bin\Release, and its payload is the Release core zip. Since 21-Dec-2026 it
+        /// is unticked in both solution configurations: a solution build makes the core zip only (a DLL-only release signs nothing
+        /// it doesn't ship); the MSI is built on request with devenv XLEdge.sln /Build Release /Project OrbitXLEdge.
         /// </summary>
         [TestMethod]
-        public void MainSolution_BuildsTheSetupProjectInReleaseOnly()
+        public void MainSolution_BuildsTheSetupProjectOnlyOnRequest()
         {
             string sln = File.ReadAllText(Path.Combine(TwinRoot, "XLEdge.sln"));
             Match project = Regex.Match(sln, "Project\\(\"\\{54435603-DBB4-11D2-8724-00A0C9A8B90C\\}\"\\) = \"OrbitXLEdge\", \"XLEdge\\\\OrbitXLEdgeSetups\\\\OrbitXLEdge.vdproj\", \"(\\{[0-9A-F-]+\\})\"");
             Assert.IsTrue(project.Success, "the setup project is in XLEdge.sln");
             string guid = project.Groups[1].Value;
-            StringAssert.Contains(sln, guid + ".Release|Any CPU.Build.0 = Release");
+            StringAssert.Contains(sln, guid + ".Release|Any CPU.ActiveCfg = Release");
+            Assert.IsFalse(sln.Contains(guid + ".Release|Any CPU.Build.0"), "a solution build does not make an MSI (or sign the shell DLLs)");
             Assert.IsFalse(sln.Contains(guid + ".Debug|Any CPU.Build.0"), "Debug builds do not make an MSI");
             Assert.IsFalse(File.Exists(Path.Combine(TwinRoot, "OrbitXLEdgeSetup.sln")), "one solution for the product and its MSI");
         }

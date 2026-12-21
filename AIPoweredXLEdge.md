@@ -138,7 +138,9 @@ output (and the XLEdge log) to any FAIL. Items 1-2 are kept as the developer's o
       XLEdge.Addin.Core); discard VS's GUID/order drift in the vdproj (GLSense §65.3) but keep the component keys (pinned by
       `SetupProjectTests.SetupProject_KeepsTheKeysUpgradesDependOn`).
    3. Build: `devenv.com AIPowered\XLEdge\XLEdge.sln /Rebuild "Release"` (always **/Rebuild**: a plain Build can
-      reuse unsigned outputs - `verify-signed.ps1` then fails it with XLEDGE0005). MSI: `AIPowered\XLEdge\XLEdge\OrbitXLEdgeSetups\Release\OrbitXLEdge.msi`;
+      reuse unsigned outputs - `verify-signed.ps1` then fails it with XLEDGE0005), then
+      `devenv.com AIPowered\XLEdge\XLEdge.sln /Build "Release" /Project OrbitXLEdge` - since 21-Dec-2026 the setup project is
+      not part of the solution build, so a DLL-only release signs only the core. MSI: `AIPowered\XLEdge\XLEdge\OrbitXLEdgeSetups\Release\OrbitXLEdge.msi`;
       sign the `.msi` itself with signtool as today.
    4. On a machine with XLEdge 11.1.2 installed: install the 11.1.3 MSI with `msiexec /i ... /l*v upgrade.log` - one XLEdge in
       Add/Remove Programs, `XLEdge.dll` 11.1.3.0 and signed in `%LOCALAPPDATA%\Orbit Analytics\XLEdge`, `AddinCore\Manifest\`
